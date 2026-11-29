@@ -47,16 +47,19 @@ MonoBehaviour:
     if an ally is one tile beyond the wave in its arrow direction, the propagation
     will damage your ally. Attacking a wave with no enemy beyond it usually wastes
     your attack.\n\n**B. MOVEMENT PHASE (Only if attacking now is impossible or ineffective)**\n-
-    **Purpose:** Move **only** to achieve one of these goals:\n    1.  **Close Distance:**
-    To get a priority enemy into your attack range.\n    2.  **Line Up Shot:** To
-    position yourself to use a wave for an extended attack next turn.\n    3.  **Evade
-    Danger:** To move away from clusters of enemies or dangerous wave paths.\n- **Path
-    Validation:** Movement is tile-by-tile. Your path **MUST NOT** cross a Wave tile
-    (causes early stop) or a blocked tile (Ship), even if your final destination
-    is otherwise reachable. Use the provided safe/risky position lists.\n\n---\n\n##
-    CURRENT STATE & ANALYSIS\n\n- **Your Ship:** `@self_status@` at (`@self_x@`,
-    `@self_y@`)\n- **Enemy Status:** `@grid_overview_enemies@`\n- **Ally Status:**
-    `@grid_overview_allies@`\n- **Wave Analysis:** `@grid_overview_waves@`\n\n---\n\n##
+    **Budget:** You may move up to `@movement_budget@` tiles per turn, split between
+    `\"movement\"` (before the attack) and `\"move_after_attack\"` (after the attack).
+    If you use all movement points for `\"movement\"`, set `\"move_after_attack\"`
+    to `[-1, -1]`.\n- **Purpose:** Move **only** to achieve one of these goals:\n   
+    1.  **Close Distance:** To get a priority enemy into your attack range.\n   
+    2.  **Line Up Shot:** To position yourself to use a wave for an extended attack,
+    this turn or next turn.\n    3.  **Evade Danger:** To move away from clusters
+    of enemies or dangerous wave paths.\n- **Path Validation:** Movement is tile-by-tile.
+    Your path **MUST NOT** cross a Wave tile (causes early stop) or a blocked tile
+    (Ship), even if your final destination is otherwise reachable. Use the provided
+    safe/risky position lists.\n\n---\n\n## CURRENT STATE & ANALYSIS\n\n- **Your
+    Ship:** `@self_status@` at (`@self_x@`, `@self_y@`)\n- **Enemy Status:** `@grid_overview_enemies@`\n-
+    **Ally Status:** `@grid_overview_allies@`\n- **Wave Analysis:** `@grid_overview_waves@`\n\n---\n\n##
     AVAILABLE ACTIONS & VALIDATION\n\n### 1. Attack Options (Evaluate First)\n**Immediate
     Targets:** `@current_attack_positions@`\n\n### 2. Movement Options (Evaluate
     Second)\n**Safe Move-To Positions:** `@safe_movement_positions@`\n**Move + Attack
@@ -73,7 +76,6 @@ MonoBehaviour:
     **Wave Utilization:** Have I checked if a wave can amplify my attack range this
     turn or next? Remember the propagation direction is fixed by the wave's arrow.\n\n---\n\n##
     RESPONSE FORMAT\n**CRITICAL:** Output **ONLY** a valid JSON object. No other
-    text.\n```json\n{\n  \"reasoning\": \"Concise tactic, e.g., 'Wave-extended attack
-    on low-health enemy'\",\n  \"movement\": [x1, y1],\n  \"attack\": [x2, y2],\n 
-    \"move_after_attack\": [x3, y3]\n}"
+    text.\n```json\n{\n  \"reasoning\": \"Concise tactic\",\n  \"movement\": [x1,
+    y1],\n  \"attack\": [x2, y2],\n  \"move_after_attack\": [x3, y3]\n}"
   includeEmptySpaces: 0

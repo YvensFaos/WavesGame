@@ -29,6 +29,7 @@ namespace Actors.AI.LlmAI
             var shipData = llmAINavalShip.ShipData;
             template = ReplaceTagWithText(template, "move_count", shipData.stats.speed.Two.ToString());
             var cannonData = llmAINavalShip.NavalCannon;
+            template = ReplaceTagWithText(template, "movement_budget", shipData.stats.speed.Two.ToString());
             template = ReplaceTagWithText(template, "attack_range", cannonData.GetCannonSo.area.ToString());
             template = ReplaceTagWithText(template, "attack_offset", cannonData.GetCannonSo.deadZone.ToString());
             template = ReplaceTagWithText(template, "cannon", cannonData.ToString());
