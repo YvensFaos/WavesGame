@@ -17,17 +17,17 @@ MonoBehaviour:
     @self_status@ at (@self_x@,@self_y@).\nEnemies: @grid_overview_enemies@\nAllies:
     @grid_overview_allies@\nWaves: @grid_overview_waves@\n\n\u2694\uFE0F Attack is
     valid ONLY at exactly @attack_range@ tiles away (Manhattan distance \u2014 a
-    diagonal step counts as 2). Tiles at @attack_offset@ tile or closer are a dead
+    diagonal step counts as 2). Tiles at @attack_offset@ tiles or closer are a dead
     zone: they cannot be attacked.\nOnly enemy ships (\U0001F6A2) count for victory.
-    Waves (~) and neutrals (\U0001F3AF) can be attacked but do not help you win.
-    Attacking an ally ship is a game-losing mistake.\nWave tiles (~^, ~V, ~<, ~>)
-    are weapons, not just obstacles: attacking a wave propagates the hit one tile
-    in the arrow's direction \u2014 hitting whatever stands there, enemy or ally.
-    A wave attack only helps you if an enemy sits exactly one tile beyond the wave
-    in its arrow direction.\n\nCORE PRIORITY: consistently selecting and hitting
-    enemies is the #1 driver of success. Move with intent: every movement must get
-    a target into range, set up a wave shot, or avoid danger. Failing to attack an
-    enemy that is in your range leaves you vulnerable to their counter-attack.\n\n\u2694\uFE0F
+    Neutrals (\U0001F3AF) do not help you win. Attacking an ally ship is a game-losing
+    mistake.\nWave tiles (~^, ~V, ~<, ~>) are weapons, not just obstacles: attacking
+    a wave propagates the hit one tile in the arrow's direction \u2014 hitting whatever
+    stands there, enemy or ally. A wave attack only helps you if an enemy sits exactly
+    one tile beyond the wave in its arrow direction.\n\nCORE PRIORITY: consistently
+    selecting and hitting enemies is the #1 driver of success. Move with intent:
+    every movement must get a target into range, set up a wave shot, or avoid danger.
+    Failing to attack an enemy that is in your range leaves you vulnerable to their
+    counter-attack. Among valid targets, prefer the enemy ship with the lowest health.\n\n\u2694\uFE0F
     ATTACK NOW (no move needed; attack the first tile on the line):\n@current_attack_positions@\n\nMOVEMENT
     BUDGET\nYou may move up to 3 tiles per turn, split between \"movement\" and \"move_after_attack\".\nEvery
     tile you enter must be on the SAFE list.\nThe SAFE list already includes every
@@ -35,11 +35,13 @@ MonoBehaviour:
     tile is already in it.\n\n\u2713 SAFE MOVE TILES:\n@safe_movement_positions@\n\n\u274C
     DO NOT MOVE HERE (waves or blocked):\n@blocked_movement_positions@\n\nRULES\n1.
     If ATTACK NOW contains a line whose chain hits an enemy ship (\U0001F6A2): attack
-    that line's first tile, do not move.\n2. Else: move to a SAFE tile closer to
-    the nearest enemy, attack = [-1,-1].\n3. Never move to a tile not on the SAFE
-    list.\n4. If you attacked, use your remaining movement points to retreat to a
-    SAFE tile.\n5. If you are unsure whether an attack is valid, attack = [-1,-1].\n\nReply
-    JSON only, no other text:\n{\"reasoning\": \"concise tactic, e.g. 'Wave-extended
-    attack on low-health enemy'\", \"movement\": [x1, y1], \"attack\": [x2, y2],
-    \"move_after_attack\": [x3, y3]}"
+    that line's first tile, do not move.\n2. Else: move to a SAFE tile that puts
+    a valid target into range \u2014 an enemy ship, or a wave whose chain hits an
+    enemy \u2014 and attack it. An unused attack is a wasted turn.\n3. If no valid
+    attack is possible from any SAFE tile, move closer to the nearest enemy and set
+    attack = [-1,-1].\n4. Never move to a tile not on the SAFE list.\n5. If you attacked,
+    use your remaining movement points to retreat to a SAFE tile. If no movement
+    points remain, set move_after_attack to [-1,-1].\n\nReply JSON only, no other
+    text:\n{\"reasoning\": \"concise tactic\", \"movement\": [x1, y1], \"attack\":
+    [x2, y2], \"move_after_attack\": [x3, y3]}"
   includeEmptySpaces: 0
