@@ -7,8 +7,10 @@
     "llama3.1:8b",
     "mistral-small3.2:24b",
     "ministral-3:8b",
-    "phi3",
-    "phi4"
+    "phi4",
+    "batiai/gemma4-26b:q6",
+    {"name": "qwen3.6:27b", "format": "text"},
+    {"name": "deepseek-r1:14b", "format": "text"}
   ],
   "prompt_pairs": [
     {
@@ -33,7 +35,7 @@
     }
   ],
   "repeat": 20,
-  "output": "results-3-20.jsonl",
+  "output": "results-Triple-Option-20.jsonl",
   "timeout": 500,
   "temperature": 0.2
 }

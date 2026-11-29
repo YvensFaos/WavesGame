@@ -9,7 +9,8 @@
     "ministral-3:8b",
     "phi4",
     "batiai/gemma4-26b:q6",
-    {"name": "qwen3.6:27b", "format": "text"}
+    {"name": "qwen3.6:27b", "format": "text"},
+    {"name": "deepseek-r1:14b", "format": "text"}
   ],
   "prompt_pairs": [
     {"prompt": "promptA.txt",         "check": "check.json"},
@@ -19,7 +20,7 @@
     {"prompt": "promptC-no-list.txt", "check": "check.json"}
   ],
   "repeat": 2,
-  "output": "results-5.jsonl",
+  "output": "results-Wave-Kill-20.jsonl",
   "timeout": 500,
   "temperature": 0.2
 }
