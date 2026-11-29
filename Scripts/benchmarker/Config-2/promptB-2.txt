@@ -24,9 +24,10 @@ Statistical analysis shows the path to victory is **PRECISION, NOT MOBILITY**. Y
 - **Wave-Propagation Tactic:** Attacking a `Wave` tile (`~^`, `~V`, `~<`, `~>`) damages the wave tile and then propagates the attack **one tile in the direction the wave arrow points**. The propagated hit damages whatever is on that next tile — enemy, ally, neutral, or obstacle. The wave does **not** let you choose an arbitrary target beyond it; the direction is fixed by the arrow. So a wave attack only reaches an enemy if that enemy is exactly one tile beyond the wave in its arrow direction, and you can hit the wave tile itself. **Warning:** if an ally is one tile beyond the wave in its arrow direction, the propagation will damage your ally. Attacking a wave with no enemy beyond it usually wastes your attack.
 
 **B. MOVEMENT PHASE (Only if attacking now is impossible or ineffective)**
+- **Budget:** You may move up to `3` tiles per turn, split between `"movement"` (before the attack) and `"move_after_attack"` (after the attack). If you use all movement points for `"movement"`, set `"move_after_attack"` to `[-1, -1]`.
 - **Purpose:** Move **only** to achieve one of these goals:
     1.  **Close Distance:** To get a priority enemy into your attack range.
-    2.  **Line Up Shot:** To position yourself to use a wave for an extended attack next turn.
+    2.  **Line Up Shot:** To position yourself to use a wave for an extended attack, this turn or next turn.
     3.  **Evade Danger:** To move away from clusters of enemies or dangerous wave paths.
 - **Path Validation:** Movement is tile-by-tile. Your path **MUST NOT** cross a Wave tile (causes early stop) or a blocked tile (Ship), even if your final destination is otherwise reachable. Use the provided safe/risky position lists.
 
@@ -53,7 +54,6 @@ Statistical analysis shows the path to victory is **PRECISION, NOT MOBILITY**. Y
 ### 1. Attack Options (Evaluate First)
 **Immediate Targets:** `
 (10, 6) = 🚢 PlayerSimpleRedBoat Variant(Clone)|Red|1 Enemy Red health:15/15
-
 `
 
 ### 2. Movement Options (Evaluate Second)
@@ -87,7 +87,6 @@ move (11, 7) → attacks (9, 7) ~V [Nothing], attacks (10, 6) 🚢 PlayerSimpleR
 move (12, 6) → attacks (10, 6) 🚢 PlayerSimpleRedBoat Variant(Clone)|Red|1 Red health:15/15
 move (10, 4) → attacks (10, 6) 🚢 PlayerSimpleRedBoat Variant(Clone)|Red|1 Red health:15/15
 move (11, 8) → attacks (12, 7) obstacle [no effect], attacks (12, 9) 🎯 health:5/5
-
 move (10, 7) → attacks (8, 7) 🚢 PlayerSimpleRedBoat Variant(Clone)|Red|3 Red health:7/15, attacks (10, 5) 🚢 PlayerSimpleRedBoat Variant(Clone)|Red|2 Red health:1/15, attacks (12, 7) obstacle [no effect]
 move (13, 6) → attacks (12, 7) obstacle [no effect]
 move (10, 3) → attacks (10, 5) 🚢 PlayerSimpleRedBoat Variant(Clone)|Red|2 Red health:1/15
@@ -95,16 +94,21 @@ move (9, 4) → attacks (10, 5) 🚢 PlayerSimpleRedBoat Variant(Clone)|Red|2 Re
 `
 **Risky/Hazardous Positions Close to You:** 
  - *Waves*`Nothing` 
- - *Blocked* `[Nothing]`
+ - *Blocked* `
+(10, 5) = 🚢 PlayerSimpleRedBoat Variant(Clone)|Red|2 Enemy Red health:1/15
+(10, 6) = 🚢 PlayerSimpleRedBoat Variant(Clone)|Red|1 Enemy Red health:15/15
+(12, 7) = Obstacle
+`
 
 ---
 
 ## STRATEGIC DECISION CHECKLIST (BEFORE RESPONDING)
 
-1.  **Movement Justification:** Does my chosen `"movement"` directly enable a future high-probability attack or avoid a major threat? **If not, consider [-1, -1].**
+1.  **Movement Justification:** Does my chosen `"movement"` directly enable a future high-probability attack or avoid a major threat? **If not, consider [-1, -1].** Prefer moving to enable an attack over standing still.
 2.  **Target Analysis:** From my chosen `"movement"`, which targets can I hit based on the `"Enemy Status"` list? Consider the attack range and offset to calculate your attack area.
-3.  **Target Selection:** Is my chosen `"attack"` coordinate a confirmed `Enemy`, `Target`, or a `Wave` whose one-tile propagation lands on an enemy? **If unsure, attack = [-1, -1].**
+3.  **Target Selection:** Is my chosen `"attack"` coordinate a confirmed `Enemy`, `Target`, or a `Wave` whose one-tile propagation lands on an enemy? **If it is confirmed, attack it: an unused attack is a wasted turn. Only fall back to [-1, -1] when no listed target is valid from your position.**
 4.  **Wave Utilization:** Have I checked if a wave can amplify my attack range this turn or next? Remember the propagation direction is fixed by the wave's arrow.
+5.  **Aggression pays:** among valid targets, prefer the enemy ship with the lowest health — a killing blow removes an attacker permanently.
 
 ---
 
@@ -112,7 +116,7 @@ move (9, 4) → attacks (10, 5) 🚢 PlayerSimpleRedBoat Variant(Clone)|Red|2 Re
 **CRITICAL:** Output **ONLY** a valid JSON object. No other text.
 ```json
 {
-  "reasoning": "Concise tactic, e.g., 'Wave-extended attack on low-health enemy'",
+  "reasoning": "Concise tactic",
   "movement": [x1, y1],
   "attack": [x2, y2],
   "move_after_attack": [x3, y3]
