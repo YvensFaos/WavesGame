@@ -24,7 +24,7 @@ namespace Core.Recorder
         [SerializeField] public List<NavalActorShortEntryJson> alliesList;
         [SerializeField] public List<NavalActorShortEntryJson> enemiesList;
         [SerializeField] public List<NavalActorShortEntryJson> targetsList;
-        [SerializeField] public List<NavalActorShortEntryJson> wavesList;
+        [SerializeField] public List<WaveActorEntryJson> wavesList;
 
         public PromptGeneratorEntryJson(string actorId, string faction, string eventType, int turn, long timeStamp,
             Vector2Int selfPosition,
@@ -44,8 +44,8 @@ namespace Core.Recorder
             enemies.ForEach(navalActor => { enemiesList.Add(new NavalActorShortEntryJson(navalActor)); });
             targetsList = new List<NavalActorShortEntryJson>();
             targets.ForEach(navalActor => { targetsList.Add(new NavalActorShortEntryJson(navalActor)); });
-            wavesList = new List<NavalActorShortEntryJson>();
-            waves.ForEach(waveActor => { wavesList.Add(new NavalActorShortEntryJson(waveActor)); });
+            wavesList = new List<WaveActorEntryJson>();
+            waves.ForEach(waveActor => { wavesList.Add(new WaveActorEntryJson(waveActor)); });
         }
     }
 
