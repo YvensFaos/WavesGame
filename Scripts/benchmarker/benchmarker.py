@@ -378,18 +378,50 @@ def extract_json(text):
     emit a draft object and a final one; fenced candidates are tried
     before the scan, so a fenced final answer wins. Returns None when
     nothing parses."""
+    def repair_inner_quotes(cand):
+        """Escape quotes that sit INSIDE a JSON string (models writing
+        e.g. "the prompt says "attack" now" break the string early).
+        A closing quote is one followed (after whitespace) by a
+        structural char , } ] : ; any other quote inside an open string
+        gets escaped."""
+        out = []
+        i = 0
+        in_str = False
+        while i < len(cand):
+            ch = cand[i]
+            if not in_str:
+                if ch == '"':
+                    in_str = True
+                out.append(ch)
+            else:
+                if ch == "\\" and i + 1 < len(cand):
+                    out.append(ch)
+                    out.append(cand[i + 1])
+                    i += 2
+                    continue
+                if ch == '"':
+                    j = i + 1
+                    while j < len(cand) and cand[j] in " \t\r\n":
+                        j += 1
+                    if j >= len(cand) or cand[j] in ",}]:}":
+                        in_str = False
+                        out.append(ch)
+                    else:
+                        out.append('\\"')
+                else:
+                    out.append(ch)
+            i += 1
+        return "".join(out)
+
     def try_load(cand):
-        try:
-            json.loads(cand)
-            return cand
-        except (TypeError, json.JSONDecodeError):
-            pass
-        try:
-            fixed = cand.replace("\\'", "'")
-            json.loads(fixed, strict=False)
-            return fixed
-        except (TypeError, json.JSONDecodeError):
-            return None
+        for variant in (cand, cand.replace("\\'", "'"),
+                        repair_inner_quotes(cand)):
+            try:
+                json.loads(variant, strict=False)
+                return variant
+            except (TypeError, json.JSONDecodeError):
+                pass
+        return None
 
     if not isinstance(text, str):
         return None
