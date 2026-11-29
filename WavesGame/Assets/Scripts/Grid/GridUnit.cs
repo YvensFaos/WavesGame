@@ -271,7 +271,7 @@ namespace Grid
         public GridUnitType Type() => currentType;
         public void SetIndex(Vector2Int newIndex) => index = newIndex;
         public Vector2Int Index() => index;
-        public bool HasValidActors() => _actors != null;
+        public bool HasValidActors() => _actors is { Count: > 0 };
         public int ActorsCount() => _actors.Count;
 
         [MustDisposeResource]

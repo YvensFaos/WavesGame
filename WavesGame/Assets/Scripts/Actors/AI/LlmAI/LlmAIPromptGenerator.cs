@@ -62,17 +62,18 @@ namespace Actors.AI.LlmAI
             template = ReplaceTagWithText(template, "wave_movement_positions",
                 ListGridUnitIndicesToString(nearbyWavePositions, false, "\r\n"));
 
-            var nearbyShipsPositions = new List<GridActor>();
-            walkableUnits.ForEach(position =>
+            var walkableAllUnits = gridManager
+                .GetGridUnitsInRadiusManhattan(index, llmAINavalShip.RemainingSteps, true);
+            var nearbyBlockingActors = new List<GridActor>();
+            walkableAllUnits.ForEach(position =>
             {
-                if (position.Index().Equals(index) || !position.GetFirstActorOfType<GridActor>(out var actor)) return;
-                if (actor is not WaveActor)
-                {
-                    nearbyShipsPositions.Add(actor);
-                }
+                if (position.Index().Equals(index)) return;
+                if(!position.HasValidActors()) return;
+                var actor = position.GetActor();
+                nearbyBlockingActors.Add(actor);
             });
             template = ReplaceTagWithText(template, "blocked_movement_positions",
-                ListGridActorsIndicesToString(nearbyShipsPositions, selfFaction, true, false, "\r\n"));
+                ListGridActorsIndicesToString(nearbyBlockingActors, selfFaction, true, "\r\n"));
 
             var attackableUnits = gridManager
                 .GetAttackableUnitsInRadiusManhattan(index, cannonData.GetCannonSo, llmAINavalShip.RemainingSteps);
@@ -88,25 +89,28 @@ namespace Actors.AI.LlmAI
             currentAttackableUnits.ForEach(position =>
             {
                 if (position.Index().Equals(index) || !position.GetFirstActorOfType<GridActor>(out var actor)) return;
-                if (actor is NavalShip navalShip)
+                switch (actor)
                 {
-                    if (navalShip.GetFaction() != selfFaction)
+                    case NavalShip navalShip:
                     {
-                        currentAttackableActors.Add(actor);
+                        if (navalShip.GetFaction() != selfFaction)
+                        {
+                            currentAttackableActors.Add(actor);
+                        }
+
+                        break;
                     }
-                }
-                else if (actor is WaveActor waveActor)
-                {
-                    currentAttackableActors.Add(waveActor);
-                }
-                else
-                {
-                    currentAttackableActors.Add(actor);
+                    case WaveActor waveActor:
+                        currentAttackableActors.Add(waveActor);
+                        break;
+                    default:
+                        currentAttackableActors.Add(actor);
+                        break;
                 }
             });
 
             template = ReplaceTagWithText(template, "current_attack_positions",
-                ListGridActorsIndicesToString(currentAttackableActors, selfFaction, true, true, "\r\n"));
+                ListGridActorsIndicesToString(currentAttackableActors, selfFaction, true, "\r\n"));
 
             var grid = gridManager.Grid();
 
@@ -456,8 +460,7 @@ namespace Actors.AI.LlmAI
         }
 
         private static string ListGridActorsIndicesToString(List<GridActor> gridActors, Faction selfFaction,
-            bool fullInfo = false, bool includeWaveTargets = false,
-            string separator = ",")
+            bool fullInfo = false,  string separator = ",")
         {
             if (gridActors == null || gridActors.Count == 0)
             {
@@ -530,6 +533,7 @@ namespace Actors.AI.LlmAI
                     NavalTarget navalTarget => NavalTargetLine(index, navalTarget),
                     PlayerShip playerShip => PlayerShipLine(index, playerShip),
                     AIBaseShip aiBaseShip => AIShipLine(index, aiBaseShip),
+                    ObstacleActor => $"{index} = Obstacle",
                     WaveActor wave => WaveLine(index, wave),
                     _ => "[Nothing]"
                 };
