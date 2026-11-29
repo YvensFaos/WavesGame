@@ -393,6 +393,11 @@ def extract_json(text):
 
     if not isinstance(text, str):
         return None
+    # DeepSeek-R1 and other reasoners emit <think/> blocks; strip them
+    # first so a draft JSON drafted inside the thinking is never picked
+    # as the answer.
+    text = re.sub(r"<think\b[^>]*>.*?</think\s*>", "", text,
+                  flags=re.DOTALL | re.IGNORECASE)
     whole = try_load(text)
     if whole is not None:
         return whole
