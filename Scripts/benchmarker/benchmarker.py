@@ -369,22 +369,50 @@ def as_pos(value):
 
 
 def extract_json(text):
-    """Full text when it is already JSON; else the outermost {...}
-    substring when that parses (models running without structured output
-    often add prose around the object); else None."""
-    try:
-        json.loads(text)
-        return text
-    except (TypeError, json.JSONDecodeError):
-        pass
-    a, b = text.find("{"), text.rfind("}")
-    if a >= 0 and b > a:
-        cand = text[a:b + 1]
+    """Full text when it is already JSON; else the first {...} candidate
+    that parses, where candidates are tried in order of preference:
+    the whole text, each ```-fenced block, then each balanced {...}
+    region from a depth scan. Tolerates two common LLM artifacts:
+    code fences around the object, and Python-style \\' escapes inside
+    strings (plus raw control characters via strict=False). Some models
+    emit a draft object and a final one; fenced candidates are tried
+    before the scan, so a fenced final answer wins. Returns None when
+    nothing parses."""
+    def try_load(cand):
         try:
             json.loads(cand)
             return cand
-        except json.JSONDecodeError:
+        except (TypeError, json.JSONDecodeError):
+            pass
+        try:
+            fixed = cand.replace("\\'", "'")
+            json.loads(fixed, strict=False)
+            return fixed
+        except (TypeError, json.JSONDecodeError):
             return None
+
+    if not isinstance(text, str):
+        return None
+    whole = try_load(text)
+    if whole is not None:
+        return whole
+    for m in re.finditer(r"```(?:json)?\s*(.*?)```", text, re.DOTALL):
+        got = try_load(m.group(1).strip())
+        if got is not None:
+            return got
+    depth, start = 0, None
+    for i, ch in enumerate(text):
+        if ch == "{":
+            if depth == 0:
+                start = i
+            depth += 1
+        elif ch == "}" and depth:
+            depth -= 1
+            if depth == 0 and start is not None:
+                got = try_load(text[start:i + 1])
+                if got is not None:
+                    return got
+                start = None
     return None
 
 
