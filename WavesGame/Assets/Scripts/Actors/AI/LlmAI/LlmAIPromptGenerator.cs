@@ -94,6 +94,9 @@ namespace Actors.AI.LlmAI
                     {
                         currentAttackableActors.Add(actor);
                     }
+                } else if (actor is WaveActor waveActor)
+                {
+                    currentAttackableActors.Add(waveActor);
                 }
                 else
                 {
@@ -130,7 +133,6 @@ namespace Actors.AI.LlmAI
                 return isNotSelf && (isAlly || isAIAlly || isLlmAiAlly);
             });
 
-
             template = ReplaceTagWithText(template, "grid_overview_allies",
                 ListGridToString(llmAINavalShip, alliesOnTheGrid, templatePrompt.includeEmptySpaces));
 
@@ -144,7 +146,6 @@ namespace Actors.AI.LlmAI
 
             template = ReplaceTagWithText(template, "grid_overview_symbolic",
                 ListSymbolicGridToString(llmAINavalShip, grid));
-
 
             if (!GameManager.GetSingleton().GetSettings().logPromptGeneratorInfo ||
                 !WavesRecorder.TryToGetSingleton(out var recorder)) return template;
@@ -463,8 +464,6 @@ namespace Actors.AI.LlmAI
             }
 
             var text = "\r\n";
-            var jumpLine = false;
-            var dataAdded = false;
             // ReSharper disable once ForeachCanBeConvertedToQueryUsingAnotherGetEnumerator
             foreach (var gridActor in gridActors)
             {
@@ -472,56 +471,68 @@ namespace Actors.AI.LlmAI
                 var index = gridActor.GetUnit().Index();
                 if (fullInfo)
                 {
-                    switch (gridActor)
-                    {
-                        case NavalTarget navalTarget:
-                            text += $"{index} = {GetTargetLine(navalTarget)}{separator}";
-                            jumpLine = true;
-                            dataAdded = true;
-                            break;
-                        case PlayerShip playerShip:
-                        {
-                            var opposingFaction = !selfFaction.Equals(playerShip.GetFaction());
-                            var factionText = opposingFaction ? $"Enemy {playerShip.GetFaction()}" : "Ally";
-                            text += $"{index} = {GetNavalShipLine(playerShip, factionText)}";
-                            jumpLine = true;
-                            dataAdded = true;
-                        }
-                            break;
-                        case AIBaseShip aiBaseShip:
-                        {
-                            var opposingFaction = !selfFaction.Equals(aiBaseShip.GetFaction());
-                            var factionText = opposingFaction ? $"Enemy {aiBaseShip.GetFaction()}" : "Ally";
-                            text += $"{index} = {GetAIBaseShipLine(aiBaseShip, factionText)}";
-                            jumpLine = true;
-                            dataAdded = true;
-                        }
-                            break;
-                        case WaveActor wave:
-                            text +=
-                                $"{index} = {GetWaveLine(wave, selfFaction, includeWaveTargets)}{separator}";
-                            jumpLine = true;
-                            dataAdded = true;
-                            break;
-                    }
-
-                    if (jumpLine)
-                    {
-                        text += $"{separator}";
-                    }
-
-                    jumpLine = false;
+                    text += ActorLine(gridActor, index);
+                    text += $"{separator}";
                 }
                 else
                 {
                     text += $"{gridActor.GetUnit().Index()}{separator}";
-                    dataAdded = true;
                 }
             }
 
-            if (dataAdded)
-                return separator.Equals(",") ? text[..^1] : text + "\r\n";
-            return "[Nothing]";
+            return text;
+
+            string NavalTargetLine(Vector2Int index, NavalTarget navalTarget)
+            {
+                var navalText = $"{index} = {GetTargetLine(navalTarget)}{separator}";
+                return navalText;
+            }
+
+            string PlayerShipLine(Vector2Int index, PlayerShip playerShip)
+            {
+                var opposingFaction = !selfFaction.Equals(playerShip.GetFaction());
+                var factionText = opposingFaction ? $"Enemy {playerShip.GetFaction()}" : "Ally";
+                var playerText = $"{index} = {GetNavalShipLine(playerShip, factionText)}";
+                return playerText;
+            }
+            
+            string AIShipLine(Vector2Int index, AIBaseShip aiBaseShip)
+            {
+                var opposingFaction = !selfFaction.Equals(aiBaseShip.GetFaction());
+                var factionText = opposingFaction ? $"Enemy {aiBaseShip.GetFaction()}" : "Ally";
+                var aiText = $"{index} = {GetAIBaseShipLine(aiBaseShip, factionText)}";
+                return aiText;
+            }
+
+            string WaveLine(Vector2Int index, WaveActor wave)
+            {
+                var waveTargets = "";
+                var waveHasTargets = false;
+                var unitsAffectedByWaveAttack = wave.GetUnitsAffectedByWaveAttack();
+                foreach (var waveTarget in unitsAffectedByWaveAttack.Where(waveTarget => waveTarget.HasValidActors()))
+                {
+                    waveHasTargets = true;
+                    waveTargets += $"chain -> {ActorLine(waveTarget.GetActor(), waveTarget.Index())};";
+                }
+                            
+                var waveTargetsText = waveHasTargets ? waveTargets[..^1] : "[Nothing]";
+                            
+                text +=
+                    $"{index} = {waveTargetsText}";
+                return "";
+            }
+
+            string ActorLine(GridActor gridActor, Vector2Int index)
+            {
+                return gridActor switch
+                {
+                    NavalTarget navalTarget => NavalTargetLine(index, navalTarget),
+                    PlayerShip playerShip => PlayerShipLine(index, playerShip),
+                    AIBaseShip aiBaseShip => AIShipLine(index, aiBaseShip),
+                    WaveActor wave => WaveLine(index, wave),
+                    _ => "[Nothing]"
+                };
+            }
         }
 
         private static string GetWaveLine(WaveActor wave, Faction selfFaction = null, bool hasWaveTargets = false)
