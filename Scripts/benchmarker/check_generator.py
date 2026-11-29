@@ -135,6 +135,12 @@ def as_objects(raw):
                  "position": [int(pos["x"]), int(pos["y"])]}
         if e.get("direction"):
             entry["direction"] = e["direction"]
+        # wave-only fields: chain tiles and per-wave damage, copied from
+        # the PTNF so the benchmarker can resolve attack-on-wave victims
+        if e.get("damage") is not None:
+            entry["damage"] = e["damage"]
+        if e.get("affectedTiles"):
+            entry["affectedTiles"] = as_pairs(e["affectedTiles"])
         out.append(entry)
     return out
 

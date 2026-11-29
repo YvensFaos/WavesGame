@@ -450,8 +450,11 @@ def pairs_of(raw):
     for p in raw or []:
         try:
             out.add((int(p[0]), int(p[1])))
-        except (TypeError, ValueError, IndexError):
-            continue
+        except (TypeError, ValueError, IndexError, KeyError):
+            try:
+                out.add((int(p["x"]), int(p["y"])))
+            except (TypeError, ValueError, KeyError, IndexError):
+                continue
     return out
 
 
@@ -1531,7 +1534,10 @@ def main():
     records = []
     warmup_done = set()
     fail_streak = 0
+    bench_start = time.monotonic()
+    model_times = {}
     for model in models:
+        model_t0 = time.monotonic()
         for run, prompt_text, key in prepared:
             run_repeat = max(1, run.get("repeat") or global_repeat)
             for attempt in range(run_repeat):
@@ -1612,6 +1618,8 @@ def main():
                       + (f" ({'; '.join(record['issues'])[:120]})"
                          if record.get("issues") else ""))
 
+        model_times[model["name"]] = time.monotonic() - model_t0
+
     # ---- report -------------------------------------------------------------
     print_report(records, [m["name"] for m in models],
                  [(run["name"], run.get("axes", {}))
@@ -1628,6 +1636,29 @@ def main():
         print(f"\n{'Appended' if args.append else 'Wrote'} {len(records)} "
               f"records to {out_file} "
               f"({'append' if args.append else 'overwrite'} mode)")
+
+    # ---- timing summary ------------------------------------------------------
+    if model_times:
+        total_wall = time.monotonic() - bench_start
+        done = len(records)
+        print()
+        print("=" * 70)
+        print("BENCHMARK TIME (wall clock, run phase)")
+        print("=" * 70)
+        for m, secs in model_times.items():
+            n = sum(1 for r in records if r["model"] == m)
+            if n:
+                print(f"  {m:<28} {secs / 60:>7.1f} min   "
+                      f"{n:>4} answers   {secs / n:>6.1f}s/answer")
+        print("  " + "-" * 66)
+        h, rem = divmod(int(total_wall), 3600)
+        mm, ss = divmod(rem, 60)
+        if done:
+            print(f"  {'TOTAL':<28} "
+                  f"{h}h {mm:02d}m {ss:02d}s   "
+                  f"{done:>4} answers   {total_wall / done:>6.1f}s/answer avg")
+        else:
+            print(f"  {'TOTAL':<28} {h}h {mm:02d}m {ss:02d}s")
 
     ok = sum(1 for r in records if r["verdict"] == "OK")
     return 0 if ok == len(records) else 1
