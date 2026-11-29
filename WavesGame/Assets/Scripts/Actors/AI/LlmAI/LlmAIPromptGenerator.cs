@@ -94,7 +94,8 @@ namespace Actors.AI.LlmAI
                     {
                         currentAttackableActors.Add(actor);
                     }
-                } else if (actor is WaveActor waveActor)
+                }
+                else if (actor is WaveActor waveActor)
                 {
                     currentAttackableActors.Add(waveActor);
                 }
@@ -495,7 +496,7 @@ namespace Actors.AI.LlmAI
                 var playerText = $"{index} = {GetNavalShipLine(playerShip, factionText)}";
                 return playerText;
             }
-            
+
             string AIShipLine(Vector2Int index, AIBaseShip aiBaseShip)
             {
                 var opposingFaction = !selfFaction.Equals(aiBaseShip.GetFaction());
@@ -514,9 +515,9 @@ namespace Actors.AI.LlmAI
                     waveHasTargets = true;
                     waveTargets += $"chain -> {ActorLine(waveTarget.GetActor(), waveTarget.Index())};";
                 }
-                            
+
                 var waveTargetsText = waveHasTargets ? waveTargets[..^1] : "[Nothing]";
-                            
+
                 text +=
                     $"{index} = {waveTargetsText}";
                 return "";
@@ -560,11 +561,22 @@ namespace Actors.AI.LlmAI
                             waveLine += $"chain {index}:[{GetTargetLine(navalTarget)}], ";
                             hasValidActor = true;
                             break;
+                        case PlayerShip playerShip:
+                        {
+                            var opposingFaction = selfFaction != null && !selfFaction.Equals(playerShip.GetFaction());
+                            var factionText = opposingFaction ? $"Enemy {playerShip.GetFaction()}" : "Ally";
+                            waveLine += $"chain {index}:[{GetNavalShipLine(playerShip, factionText)}], ";
+                            hasValidActor = true;
+                        }
+
+                            break;
                         case AIBaseShip aiBaseShip:
+                        {
                             var opposingFaction = selfFaction != null && !selfFaction.Equals(aiBaseShip.GetFaction());
                             var factionText = opposingFaction ? $"Enemy {aiBaseShip.GetFaction()}" : "Ally";
                             waveLine += $"chain {index}:[{GetAIBaseShipLine(aiBaseShip, factionText)}], ";
                             hasValidActor = true;
+                        }
                             break;
                         case WaveActor anotherWave:
                             waveLine += $"chain {index}:[{GetWaveLine(anotherWave, selfFaction, true)}], ";
