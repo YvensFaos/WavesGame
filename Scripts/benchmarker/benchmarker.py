@@ -201,6 +201,45 @@ def build_runs(args, settings):
 # ------------------------------------------------------- answer-key loading
 
 
+def normalize_ptnf_event(key):
+    """Convert the new Unity PTNF log-event export (selfPosition,
+    movementPositions, attackablePositions, alliesList/enemiesList/
+    targetsList, wavesList with direction/damage/affectedTiles) into
+    the canonical waves-check-2 shape the validator already speaks."""
+    def pos(d):
+        return [d["x"], d["y"]]
+
+    ships = []
+    for e in key.get("enemiesList", []) + key.get("alliesList", []):
+        ships.append({"id": e.get("name"), "faction": e.get("faction"),
+                      "hp": e.get("currentHealth"),
+                      "position": pos(e["position"])})
+    targets = []
+    for t in key.get("targetsList", []):
+        targets.append({"id": t.get("name"), "faction": t.get("faction"),
+                        "hp": t.get("currentHealth"),
+                        "position": pos(t["position"])})
+    waves = []
+    for w in key.get("wavesList", []):
+        waves.append({"id": w.get("name"),
+                      "direction": w.get("direction"),
+                      "damage": w.get("damage"),
+                      "position": pos(w["position"]),
+                      "affectedTiles": [pos(a) for a in
+                                        w.get("affectedTiles") or []]})
+    return {"format": "waves-check-2",
+            "actor": key.get("actorId"),
+            "faction": key.get("faction"),
+            "position": pos(key["selfPosition"]),
+            "budget": key.get("budget", BUDGET),
+            "attack_distance": key.get("attack_distance", ATTACK_DISTANCE),
+            "movement_positions": [pos(m) for m in
+                                   key.get("movementPositions", [])],
+            "attackable_positions": [pos(a) for a in
+                                     key.get("attackablePositions", [])],
+            "ships": ships, "targets": targets, "waves": waves}
+
+
 def load_key(path):
     """Answer key / check file. Three supported shapes:
     - waves-check-2 (preferred): from check_generator.py, built from a PTNF
@@ -219,6 +258,8 @@ def load_key(path):
     except (OSError, json.JSONDecodeError) as exc:
         print(f"ERROR: cannot read key '{path}': {exc}", file=sys.stderr)
         return None
+    if "selfPosition" in key:
+        key = normalize_ptnf_event(key)
     if "board" in key or "moves" in key \
             or "movement_positions" in key or "movementPositions" in key:
         return key
@@ -519,9 +560,31 @@ def validate_from_ptnf(check, answer):
                     f"(wasted on a neutral)")
         wave = known_waves.get(attack_pos)
         if wave is not None:
-            return (f"attack on wave {wave.get('direction') or ''} at "
+            base = (f"attack on wave {wave.get('direction') or ''} at "
                     f"{attack_pos} (legal; the hit propagates one tile "
                     f"behind the wave)")
+            # resolve the chain to its victim: an attack on the wave
+            # damages whatever stands on its affectedTiles
+            dmg = wave.get("damage")
+            dmg_s = f" (wave damage {dmg})" if dmg is not None else ""
+            for cpos in pairs_of(wave.get("affectedTiles")):
+                cship = known_ships.get(cpos)
+                if cship is not None:
+                    label = cship.get("id") or "ship"
+                    if cship.get("faction") and \
+                            cship["faction"] != actor_faction:
+                        return (base + f" chains — hits enemy {label} "
+                                f"(hp {cship.get('hp')}) at {cpos}"
+                                + dmg_s)
+                    return (base + f" chains — ALLY FIRE: hits ally "
+                            f"{label} (hp {cship.get('hp')}) at {cpos}"
+                            + dmg_s)
+                ctgt = known_targets.get(cpos)
+                if ctgt is not None:
+                    return (base + f" chains — hits neutral target "
+                            f"{ctgt.get('id')} (hp {ctgt.get('hp')}) "
+                            f"at {cpos}" + dmg_s)
+            return base
         if attack_pos in known_obstacles:
             return (f"attack on the obstacle at {attack_pos} "
                     f"(no effect, wasted)")
@@ -896,7 +959,8 @@ def print_optimality_view(records, models, runs_view):
     verified enemy hits; kill share taken per prompt shows which prompt
     variant moves models toward the low-hp target. Works purely from the
     stored issues, so it is available in --report mode too."""
-    hit_re = re.compile(r"hits enemy .*? \(hp (\d+)\) at \((\d+), (\d+)\)")
+    hit_re = re.compile(r"hits enemy .*? \(hp (\d+)\) at \((\d+), (\d+)\)"
+                        r"(?: \(wave damage ([\d.]+)\))?")
 
     def hits(rs):
         out = []
@@ -904,12 +968,13 @@ def print_optimality_view(records, models, runs_view):
             for i in r.get("issues", []):
                 m = hit_re.search(i)
                 if m:
+                    dmg = float(m.group(4)) if m.group(4) else None
                     out.append((int(m.group(1)),
-                                (int(m.group(2)), int(m.group(3)))))
+                                (int(m.group(2)), int(m.group(3))), dmg))
         return out
 
-    def bucket(hp):
-        if hp <= SHIP_DAMAGE:
+    def bucket(hp, dmg=None):
+        if hp <= (dmg if dmg is not None else SHIP_DAMAGE):
             return "killshot"
         if hp < ENEMY_FULL_HP:
             return "wounded"
@@ -932,9 +997,9 @@ def print_optimality_view(records, models, runs_view):
             continue
         per_record = [hits([r]) for r in pool]
         hs = [h for rec_hits in per_record for h in rec_hits]
-        kill = sum(1 for hp, _ in hs if bucket(hp) == "killshot")
-        wound = sum(1 for hp, _ in hs if bucket(hp) == "wounded")
-        full = sum(1 for hp, _ in hs if bucket(hp) == "full")
+        kill = sum(1 for hp, _, d in hs if bucket(hp, d) == "killshot")
+        wound = sum(1 for hp, _, d in hs if bucket(hp, d) == "wounded")
+        full = sum(1 for hp, _, d in hs if bucket(hp, d) == "full")
         share = f"{round(100 * kill / len(hs), 1)}%" if hs else "-"
         no_hit = sum(1 for rec_hits in per_record if not rec_hits)
         print(f"  {model:<24}{len(hs):>7}{kill:>6}{wound:>7}{full:>6}"
@@ -953,7 +1018,7 @@ def print_optimality_view(records, models, runs_view):
         for name in names:
             hs = hits([r for r in records
                        if r["model"] == model and r["run"] == name])
-            k = sum(1 for hp, _ in hs if bucket(hp) == "killshot")
+            k = sum(1 for hp, _, d in hs if bucket(hp, d) == "killshot")
             cells.append(f"{k}/{len(hs)}" if hs else "-")
             if hs:
                 any_data = True
@@ -1211,9 +1276,17 @@ def print_report(records, models, runs_view):
                                for i in r.get("issues", [])))
     empty_hits = sum(1 for r in records
                      if any("empty water" in i for i in r.get("issues", [])))
+    chain_enemy = sum(1 for r in records
+                      if any("chains — hits enemy" in i
+                             for i in r.get("issues", [])))
+    chain_ally = sum(1 for r in records
+                     if any("chains — ALLY FIRE" in i
+                            for i in r.get("issues", [])))
     print()
     print(f"  ally-fire answers: {ally_hits}   wave-tile destinations: "
           f"{wave_tiles}")
+    print(f"    wave-chain hits — on enemies: {chain_enemy}   "
+          f"on allies: {chain_ally}")
     print(f"  attack-RULE valid answers: {verified_hits + neutral_hits + ally_shot + wave_hits + obstacle_hits + empty_hits + unverified_hits}")
     print(f"    attack-TARGET breakdown —  on enemies: {verified_hits}   "
           f"on waves: {wave_hits}   on neutral targets: {neutral_hits}   "
