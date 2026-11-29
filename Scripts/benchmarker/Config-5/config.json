@@ -3,14 +3,12 @@
   "port": 11434,
   "models": [
     "granite4.2:30b",
-    "gpt-oss:20b",
     "llama3.1:8b",
     "mistral-small3.2:24b",
     "ministral-3:8b",
     "phi4",
     "batiai/gemma4-26b:q6",
     {"name": "qwen3.6:27b", "format": "text"},
-    {"name": "deepseek-r1:14b", "format": "text", "think": true}
   ],
   "prompt_pairs": [
     {"prompt": "promptA.txt",         "check": "check.json"},
