@@ -18,11 +18,11 @@ set -u
 
 # --- edit this list to control the batch --------------------------------
 SETTINGS=(
-    "Config-1/config-1.json"
-    "Config-2/config-2.json"
-    "Config-3/config-3.json"
-    "Config-4/config.json"
-    "Config-5/config.json"
+    "Config-1/config-gpt-deep.json"
+    "Config-2/config-gpt-deep.json"
+    "Config-3/config-gpt-deep.json"
+    "Config-4/config-gpt-deep.json"
+    "Config-5/config-gpt-deep.json"
 )
 # -------------------------------------------------------------------------
 
