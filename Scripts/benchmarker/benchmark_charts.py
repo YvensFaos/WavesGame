@@ -44,6 +44,7 @@ Options:
 
 import argparse
 import json
+import csv
 import os
 import re
 import sys
@@ -84,6 +85,30 @@ def scenario_from_filename(path, index, names):
     base = re.sub(r"^results-", "", base)
     base = re.sub(r"-\d+$", "", base)
     return base or f"scenario-{index + 1}"
+
+
+def batch_label(paths):
+    """Output sub-label from the input file names, so separate runs never mix.
+
+    single file   -> its stem (results-Wave-Kill-20.jsonl -> results-Wave-Kill-20)
+    several files -> longest common stem prefix trimmed to a dash boundary;
+                     if that is empty/generic (e.g. 'results'), the shared
+                     parent folder name is used, else 'batch'.
+    """
+    stems = [re.sub(r"\.jsonl$", "", os.path.basename(p)) for p in paths]
+    if len(stems) == 1:
+        return stems[0]
+    pref = os.path.commonprefix(stems)
+    pref = re.sub(r"[^-\w]*$", "", pref)
+    pref = re.sub(r"[-_ ]+$", "", pref)
+    if pref and pref.lower() not in ("results", "library", "run", "batch"):
+        return pref
+    dirs = {os.path.dirname(os.path.abspath(p)) or "." for p in paths}
+    if len(dirs) == 1:
+        name = os.path.basename(next(iter(dirs)))
+        if name and name not in (".", ".."):
+            return name
+    return "batch"
 
 
 def load_records(paths, names):
@@ -172,14 +197,33 @@ def save_chart(fig, out_dir, name, dpi, no_save):
         plt.close(fig)
         return None
     os.makedirs(out_dir, exist_ok=True)
-    path = os.path.join(out_dir, f"{name}.png")
+    # prefix every file with the run label (the sub-folder name) so exported
+    # PNGs stay unique when pulled into e.g. one Overleaf media folder
+    label = os.path.basename(os.path.normpath(out_dir))
+    fname = f"{name}.png" if not label or label == "." else f"{label}_{name}.png"
+    path = os.path.join(out_dir, fname)
     fig.savefig(path, dpi=dpi, bbox_inches="tight")
     plt.close(fig)
     return path
 
 
+def save_csv(out_dir, name, header, rows, no_save):
+    """Write the chart's underlying numbers as CSV (mirrors save_chart naming)."""
+    if no_save:
+        return None
+    os.makedirs(out_dir, exist_ok=True)
+    label = os.path.basename(os.path.normpath(out_dir))
+    fname = f"{name}.csv" if not label or label == "." else f"{label}_{name}.csv"
+    path = os.path.join(out_dir, fname)
+    with open(path, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(header)
+        w.writerows(rows)
+    return path
+
+
 def chart_validity(records, models, scenarios, args):
-    labels, valids, actives = [], [], []
+    labels, valids, actives, ns = [], [], [], []
     print("\n== VALIDITY / ACTIVE per model (all scenarios pooled) ==")
     print(f"{'model':<26}{'n':>5}{'valid%':>9}{'active%':>9}")
     for m in models:
@@ -188,10 +232,14 @@ def chart_validity(records, models, scenarios, args):
         labels.append(m)
         valids.append(v)
         actives.append(a)
+        ns.append(n)
         print(f"{m:<26}{n:>5}{v:>8.1f}%{a:>8.1f}%")
+    paths = [save_csv(args.out, "validity-per-model",
+                      ["model", "n", "valid_pct", "active_pct"],
+                      zip(labels, ns, valids, actives), args.no_save)]
     y = range(len(labels))
     if not HAVE_MPL:
-        return None
+        return paths
     fig, ax = plt.subplots(figsize=(9, max(3.5, 0.55 * len(labels))))
     ax.barh([i + 0.2 for i in y], valids, height=0.4, color=SERIES_COLORS[0], label="valid %")
     ax.barh([i - 0.2 for i in y], actives, height=0.4, color=SERIES_COLORS[1], label="active %")
@@ -201,7 +249,7 @@ def chart_validity(records, models, scenarios, args):
     ax.set_xlim(0, 105)
     style_axis(ax, "Valid and active answers per model", "percent of answers")
     ax.legend(loc="lower right")
-    return save_chart(fig, args.out, "validity-per-model", args.dpi, args.no_save)
+    return paths + [save_chart(fig, args.out, "validity-per-model", args.dpi, args.no_save)]
 
 
 def chart_scenario(records, models, scenarios, args):
@@ -213,8 +261,11 @@ def chart_scenario(records, models, scenarios, args):
                                    if r["model"] == m and r["scenario"] == s])[0]
                      for s in scenarios]
         print(f"{m:<26}" + "".join(f"{v:>11.0f}%" for v in matrix[m]))
+    paths = [save_csv(args.out, "validity-per-scenario",
+                      ["model"] + scenarios,
+                      [[m] + matrix[m] for m in models], args.no_save)]
     if not HAVE_MPL:
-        return None
+        return paths
     fig, ax = plt.subplots(figsize=(11, 5))
     width = 0.8 / max(1, len(scenarios))
     for si, s in enumerate(scenarios):
@@ -226,7 +277,7 @@ def chart_scenario(records, models, scenarios, args):
     ax.set_ylim(0, 105)
     style_axis(ax, "Valid answers per model per scenario", "valid %")
     ax.legend(title="scenario")
-    return save_chart(fig, args.out, "validity-per-scenario", args.dpi, args.no_save)
+    return paths + [save_chart(fig, args.out, "validity-per-scenario", args.dpi, args.no_save)]
 
 
 def chart_prompt(records, models, scenarios, args):
@@ -239,8 +290,11 @@ def chart_prompt(records, models, scenarios, args):
         matrix[m] = [valid_active([r for r in records if r["model"] == m
                                    and family_of(r.get("run", "")) == f])[0] for f in fams]
         print(f"{m:<26}" + "".join(f"{v:>8.0f}%" for v in matrix[m]))
+    paths = [save_csv(args.out, "validity-per-prompt",
+                      ["model"] + fams,
+                      [[m] + matrix[m] for m in models], args.no_save)]
     if not HAVE_MPL:
-        return None
+        return paths
     fig, ax = plt.subplots(figsize=(11, 5))
     width = 0.8 / max(1, len(fams))
     for fi, f in enumerate(fams):
@@ -252,7 +306,7 @@ def chart_prompt(records, models, scenarios, args):
     ax.set_ylim(0, 105)
     style_axis(ax, "Valid answers per prompt family (all scenarios)", "valid %")
     ax.legend(title="prompt")
-    return save_chart(fig, args.out, "validity-per-prompt", args.dpi, args.no_save)
+    return paths + [save_chart(fig, args.out, "validity-per-prompt", args.dpi, args.no_save)]
 
 
 def chart_grid(records, models, scenarios, args):
@@ -276,8 +330,12 @@ def chart_grid(records, models, scenarios, args):
         grid.append(row)
         annot.append(arow)
         print(f"{m:<26}" + "".join(f"{c:>9}" for c in arow))
+    name = f"grid-{'active' if args.active else 'valid'}" + (f"-{scen}" if scen else "")
+    paths = [save_csv(args.out, name,
+                      ["model"] + fams,
+                      [[m] + grid[i] for i, m in enumerate(models)], args.no_save)]
     if not HAVE_MPL:
-        return None
+        return paths
     fig, ax = plt.subplots(figsize=(9, max(3, 0.6 * len(models))))
     im = ax.imshow(grid, cmap="RdYlGn", vmin=0, vmax=100, aspect="auto")
     ax.set_xticks(range(len(fams)))
@@ -290,16 +348,17 @@ def chart_grid(records, models, scenarios, args):
     title = f"{metric} — model x prompt" + (f" ({scen})" if scen else "")
     ax.set_title(title)
     fig.colorbar(im, ax=ax, shrink=0.8)
-    name = f"grid-{'active' if args.active else 'valid'}" + (f"-{scen}" if scen else "")
-    return save_chart(fig, args.out, name, args.dpi, args.no_save)
+    return paths + [save_chart(fig, args.out, name, args.dpi, args.no_save)]
 
 
 def chart_killshare(records, models, scenarios, args):
     print("\n== CorrectApproach% (killshots / verified enemy hits) ==")
     print(f"{'model':<26}" + "".join(f"{s[:10]:>12}" for s in scenarios) + f"{'pooled':>18}")
     matrix = {}
+    raw = {}
     for m in models:
         cells, row = [], []
+        raw[m] = []
         for s in scenarios:
             v, k = enemy_hits([r for r in records
                                if r["model"] == m and r["scenario"] == s])
@@ -307,11 +366,18 @@ def chart_killshare(records, models, scenarios, args):
             matrix[(m, s)] = pctv or 0.0
             row.append(f"{pctv:.0f}%" if pctv is not None else "-")
             cells.append(pctv)
+            raw[m].append((v, k))
         v, k = enemy_hits([r for r in records if r["model"] == m])
         pooled = f"{100.0 * k / v:.0f}% ({k}/{v})" if v else "-"
         print(f"{m:<26}" + "".join(f"{c:>12}" for c in row) + f"{pooled:>18}")
+        raw[m].append((v, k))
+    csv_rows = [[m] + sum(([vk[1], vk[0]] for vk in raw[m][:-1]), [])
+                + [raw[m][-1][1], raw[m][-1][0]] for m in models]
+    paths = [save_csv(args.out, "killshare-per-model",
+                      ["model"] + sum(([f"killshots_{s}", f"hits_{s}"] for s in scenarios), [])
+                      + ["killshots_pooled", "hits_pooled"], csv_rows, args.no_save)]
     if not HAVE_MPL:
-        return None
+        return paths
     fig, ax = plt.subplots(figsize=(11, 5))
     width = 0.8 / max(1, len(scenarios))
     for si, s in enumerate(scenarios):
@@ -323,7 +389,7 @@ def chart_killshare(records, models, scenarios, args):
     ax.set_ylim(0, 105)
     style_axis(ax, "CorrectApproach: killshots / verified enemy hits per scenario", "%")
     ax.legend(title="scenario")
-    return save_chart(fig, args.out, "killshare-per-model", args.dpi, args.no_save)
+    return paths + [save_chart(fig, args.out, "killshare-per-model", args.dpi, args.no_save)]
 
 
 def chart_latency(records, models, scenarios, args):
@@ -335,8 +401,11 @@ def chart_latency(records, models, scenarios, args):
                               if r["model"] == m and r["scenario"] == s])
                      for s in scenarios]
         print(f"{m:<26}" + "".join(f"{v:>11.1f}s" for v in matrix[m]))
+    paths = [save_csv(args.out, "latency-per-model",
+                      ["model"] + scenarios,
+                      [[m] + matrix[m] for m in models], args.no_save)]
     if not HAVE_MPL:
-        return None
+        return paths
     fig, ax = plt.subplots(figsize=(11, 5))
     width = 0.8 / max(1, len(scenarios))
     for si, s in enumerate(scenarios):
@@ -347,7 +416,7 @@ def chart_latency(records, models, scenarios, args):
     ax.set_xticklabels(models, rotation=30, ha="right")
     style_axis(ax, "Average generation time per answer", "seconds")
     ax.legend(title="scenario")
-    return save_chart(fig, args.out, "latency-per-model", args.dpi, args.no_save)
+    return paths + [save_chart(fig, args.out, "latency-per-model", args.dpi, args.no_save)]
 
 
 def chart_failures(records, models, scenarios, args):
@@ -360,11 +429,15 @@ def chart_failures(records, models, scenarios, args):
         c["other"] = len(rs) - sum(c.values())
         counts[m] = c
         print(f"{m:<26}" + "  ".join(f"{k}={v}" for k, v in c.items() if v))
+    all_keys = verdicts + ["other"]
+    paths = [save_csv(args.out, "verdict-breakdown",
+                      ["model"] + all_keys,
+                      [[m] + [counts[m][k] for k in all_keys] for m in models],
+                      args.no_save)]
     if not HAVE_MPL:
-        return None
+        return paths
     fig, ax = plt.subplots(figsize=(11, 5))
     bottoms = [0.0] * len(models)
-    all_keys = verdicts + ["other"]
     for vi, v in enumerate(all_keys):
         vals = [100.0 * counts[m][v] / sum(counts[m].values()) for m in models]
         ax.bar(models, vals, bottom=bottoms,
@@ -373,7 +446,7 @@ def chart_failures(records, models, scenarios, args):
     ax.set_xticklabels(models, rotation=30, ha="right")
     style_axis(ax, "Verdict breakdown per model", "percent of answers")
     ax.legend(loc="upper left", fontsize=8)
-    return save_chart(fig, args.out, "verdict-breakdown", args.dpi, args.no_save)
+    return paths + [save_chart(fig, args.out, "verdict-breakdown", args.dpi, args.no_save)]
 
 
 def view_overview(records, models, scenarios, args):
@@ -394,7 +467,18 @@ def view_overview(records, models, scenarios, args):
         print(f"verified enemy hits: {verified} | killshots: {kill} "
               f"({100.0 * kill / verified:.1f}% CorrectApproach)")
     print(f"ally-fire answers:  {ally}")
-    return None
+    correct = f"{100.0 * kill / verified:.1f}" if verified else ""
+    return save_csv(args.out, "overview", ["metric", "value"], [
+        ["records", n],
+        ["scenarios", "; ".join(scenarios)],
+        ["models", len(models)],
+        ["valid_pct", f"{v:.1f}"],
+        ["active_pct", f"{a:.1f}"],
+        ["verified_enemy_hits", verified],
+        ["killshots", kill],
+        ["correct_approach_pct", correct],
+        ["ally_fire_answers", ally],
+    ], args.no_save)
 
 
 CHARTS = {"validity": chart_validity, "scenario": chart_scenario, "prompt": chart_prompt,
@@ -425,16 +509,23 @@ def main():
                     help="grid view: show active%% instead of valid%%")
     ap.add_argument("--names", default=None,
                     help="comma-separated scenario names, one per input file")
-    ap.add_argument("--out", default="charts", help="output directory (default charts)")
+    ap.add_argument("--out", default="charts",
+                    help="output directory for PNGs (default charts); each run "
+                         "writes to a sub-folder named after the input files")
+    ap.add_argument("--label", default=None,
+                    help="override the output sub-folder name (default: derived "
+                         "from the input file names)")
     ap.add_argument("--dpi", type=int, default=150, help="PNG resolution (default 150)")
-    ap.add_argument("--no-save", action="store_true", help="print tables only, write no PNGs")
+    ap.add_argument("--no-save", action="store_true",
+                    help="print tables only, write no PNGs or CSVs")
     args = ap.parse_args()
 
-    if not HAVE_MPL and not args.no_save:
-        print("NOTE: matplotlib not found - printing tables only "
+    if not HAVE_MPL:
+        print("NOTE: matplotlib not found - writing tables and CSVs only "
               "(install matplotlib for PNG charts).")
-        args.no_save = True
 
+    label = args.label or batch_label(args.files)
+    args.out = os.path.join(args.out, label)
     records, scenarios, models = load_records(
         args.files, args.names.split(",") if args.names else None)
     models_f = [m.strip() for m in args.models.split(",")] if args.models else None
@@ -451,6 +542,8 @@ def main():
         return 1
     models = [m for m in models if any(r["model"] == m for r in records)]
     scenarios = [s for s in scenarios if any(r["scenario"] == s for r in records)]
+    print(f"input files: {', '.join(os.path.basename(f) for f in args.files)}")
+    print(f"output folder: {args.out}")
     print(f"loaded {len(records)} records | {len(models)} models | "
           f"scenarios: {', '.join(scenarios)}")
 
@@ -458,14 +551,14 @@ def main():
     written = []
     for view in views:
         if view == "overview":
-            view_overview(records, models, scenarios, args)
+            path = view_overview(records, models, scenarios, args)
+            if path:
+                written.append(path)
             continue
         if view not in CHARTS:
             print(f"ERROR: unknown view '{view}'.", file=sys.stderr)
             return 1
-        path = CHARTS[view](records, models, scenarios, args)
-        if path:
-            written.append(path)
+        written.extend(p for p in CHARTS[view](records, models, scenarios, args) or [] if p)
     if written:
         print("\nwrote:")
         for p in written:
