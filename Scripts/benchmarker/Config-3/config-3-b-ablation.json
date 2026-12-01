@@ -1,0 +1,34 @@
+{
+  "host": "192.168.2.62",
+  "port": 11434,
+  "models": [
+    "qwen3.6:27b",
+    {
+      "name": "batiai/gemma4-26b:q6",
+      "think": true
+    },
+    "granite4.2:30b",
+    "ministral-3:8b",
+    "mistral-small3.2:24b",
+    "phi4",
+    "llama3.1:8b"
+  ],
+  "think": false,
+  "format": "json",
+  "prompt_pairs": [
+    {
+      "prompt": "promptB-3-ablation.txt",
+      "check": "check-3.json",
+      "name": "promptB-3-ablation"
+    },
+    {
+      "prompt": "promptB-no-list-3-ablation.txt",
+      "check": "check-3.json",
+      "name": "promptB-no-list-3-ablation"
+    }
+  ],
+  "repeat": 20,
+  "output": "results-Triple-Option-B-ablation-20.jsonl",
+  "timeout": 300,
+  "temperature": 0.0
+}
