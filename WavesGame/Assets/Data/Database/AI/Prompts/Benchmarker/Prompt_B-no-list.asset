@@ -65,7 +65,12 @@ MonoBehaviour:
     Second)\n**Safe Move-To Positions:** `@safe_movement_positions@`\n**Risky/Hazardous
     Positions Close to You:** \n - *Waves*`@wave_movement_positions@` \n - *Blocked*
     `@blocked_movement_positions@`\n\n---\n\n## STRATEGIC DECISION CHECKLIST (BEFORE
-    RESPONDING)\n\n1.  **Movement Justification:** Does my chosen `\"movement\"`
+    RESPONDING)\n\n0.  **Attack-First Override:** If the **Immediate Targets** list
+    contains an `Enemy Ship` (\U0001F6A2), attack it right away: keep `movement`
+    at your current position and set `attack` to that ship. **Do not move first**
+    \u2014 moving can only take targets OUT of your range; it never makes an already-listed
+    immediate target any easier to hit. Only proceed to the items below when no immediate
+    target is listed.\n\n1.  **Movement Justification:** Does my chosen `\"movement\"`
     directly enable a future high-probability attack or avoid a major threat? **If
     not, consider [-1, -1].** Prefer moving to enable an attack over standing still.\n2. 
     **Target Analysis:** From my chosen `\"movement\"`, which targets can I hit based
@@ -80,5 +85,5 @@ MonoBehaviour:
     health \u2014 a killing blow removes an attacker permanently.\n\n---\n\n## RESPONSE
     FORMAT\n**CRITICAL:** Output **ONLY** a valid JSON object. No other text.\n```json\n{\n 
     \"reasoning\": \"Concise tactic\",\n  \"movement\": [x1, y1],\n  \"attack\":
-    [x2, y2],\n  \"move_after_attack\": [x3, y3]\n}"
+    [x2, y2],\n  \"move_after_attack\": [x3, y3]\n}\n```"
   includeEmptySpaces: 0
