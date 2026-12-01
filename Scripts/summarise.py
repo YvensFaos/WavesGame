@@ -135,6 +135,10 @@ def human_records(battles):
             ),
             "extra_text_raw": s.get("extra_text_raw"),
             "session_tag": s.get("session_tag"),
+            # Present so that LLM-oriented views do not KeyError when
+            # --human-only substitutes human records for LLM records.
+            "model": None,
+            "prompt": None,
             "human_metrics": (s.get("human_metrics") or {}).get(human_side, {}),
             "turn_summaries": _filter_filler_turns(
                 s.get("turn_summaries") or [], human_side
@@ -2301,6 +2305,12 @@ def main():
                     help="Deliberate turn: min max-gap in seconds (default 10).")
     ap.add_argument("--delib-ratio", type=float, default=2.5,
                     help="Deliberate turn: min max/mean gap ratio (default 2.5).")
+    ap.add_argument("--human-only", action="store_true",
+                    help="Run views over human battles only: the view's "
+                         "record set is the human records instead of the "
+                         "LLM records. --model then filters the opponent "
+                         "model, --gene the opponent AU variant, and "
+                         "--player/--session/--map/--matchup filter as usual.")
     ap.add_argument("--target-cell", type=int, default=16,
                     help="For --view cell-matrix: target count per cell (default 16).")
 
@@ -2354,6 +2364,28 @@ def main():
     records = [r for r in records if r.get("winner_side") is not None or r.get("is_draw")]
     human_recs = [r for r in human_recs if (r.get("final_turn") or 0) >= 1]
     human_recs = [r for r in human_recs if r.get("winner_side") is not None or r.get("is_draw")]
+
+    if args.human_only:
+        # Apply the record-oriented filters to the human records as well,
+        # then substitute them for the LLM record set.
+        if args.exclude_draws:
+            human_recs = [r for r in human_recs if not r["is_draw"]]
+        if args.source:
+            human_recs = [r for r in human_recs
+                          if args.source in (r.get("source") or "")]
+        if args.gene:
+            wanted = {g.strip() for g in args.gene.split(",") if g.strip()}
+            human_recs = [
+                r for r in human_recs
+                if r.get("opponent_variant")
+                and wanted & set(r["opponent_variant"].split(";"))
+            ]
+        if args.model:
+            # For human battles the only model involved is the opponent's.
+            human_recs = [r for r in human_recs
+                          if r.get("opponent_model") == args.model]
+        records = human_recs
+
 
     human_views = {
         "humans", "human-vs-au", "levels",
