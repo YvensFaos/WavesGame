@@ -18,9 +18,9 @@ set -u
 
 # --- edit this list to control the batch --------------------------------
 SETTINGS=(
-    "Config-1/config-1-b-ablation.json"
-    "Config-2/config-2-b-ablation.json"
-    "Config-3/config-3-b-ablation.json"
+    "Config-4/config-deep14-no-thinking"
+    "Config-4/config-deep14-thinking.json"
+    "Config-4/config-gpt-oss-no-thinking.json"
 )
 # -------------------------------------------------------------------------
 
