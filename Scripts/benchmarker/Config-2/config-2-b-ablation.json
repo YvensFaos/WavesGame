@@ -2,19 +2,36 @@
   "host": "192.168.2.61",
   "port": 11434,
   "models": [
-    "qwen3.6:27b",
+    {
+      "name": "granite4.2:30b",
+      "think": false
+    },
+    {
+      "name": "llama3.1:8b",
+      "think": false
+    },
+    {
+      "name": "mistral-small3.2:24b",
+      "think": false
+    },
+    {
+      "name": "ministral-3:8b",
+      "think": false
+    },
+    {
+      "name": "phi4",
+      "think": false
+    },
     {
       "name": "batiai/gemma4-26b:q6",
-      "think": true
+      "think": false
     },
-    "granite4.2:30b",
-    "ministral-3:8b",
-    "mistral-small3.2:24b",
-    "phi4",
-    "llama3.1:8b"
+    {
+      "name": "qwen3.6:27b",
+      "think": false,
+      "format": "text"
+    }
   ],
-  "think": false,
-  "format": "json",
   "prompt_pairs": [
     {
       "prompt": "promptB-2-ablation.txt",
@@ -29,6 +46,6 @@
   ],
   "repeat": 20,
   "output": "results-One-Shot-Kill-B-ablation-20.jsonl",
-  "timeout": 300,
-  "temperature": 0.0
+  "timeout": 500,
+  "temperature": 0.2
 }
