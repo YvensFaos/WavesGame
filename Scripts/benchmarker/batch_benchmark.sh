@@ -18,7 +18,7 @@ set -u
 
 # --- edit this list to control the batch --------------------------------
 SETTINGS=(
-    "Config-4/config-deep14-no-thinking"
+    "Config-4/config-deep14-no-thinking.json"
     "Config-4/config-deep14-thinking.json"
     "Config-4/config-gpt-oss-no-thinking.json"
 )
