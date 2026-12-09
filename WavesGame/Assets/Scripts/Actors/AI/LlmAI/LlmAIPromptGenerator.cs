@@ -10,7 +10,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Core;
 using Core.Recorder;
-using Grid;
+using Grids.Runtime;
 using UnityEngine;
 
 namespace Actors.AI.LlmAI
@@ -48,8 +48,9 @@ namespace Actors.AI.LlmAI
             var movementPositions = ListGridUnitIndicesToString(walkableUnits);
             template = ReplaceTagWithText(template, "movement_positions", movementPositions);
 
+            var cannon = cannonData.GetCannonSo;
             var attackableActorsInRadiusManhattan =
-                gridManager.GetAttackableActorsInRadiusManhattan(index, cannonData.GetCannonSo,
+                gridManager.GetAttackableActorsInRadiusManhattan(index, cannon.targetAreaType, cannon.area, cannon.deadZone,
                     llmAINavalShip.RemainingSteps);
             var attackableActors =
                 ListGridUnitListActorsPairToString(attackableActorsInRadiusManhattan, selfFaction, "\r\n");
@@ -77,7 +78,7 @@ namespace Actors.AI.LlmAI
                 ListGridActorsIndicesToString(nearbyBlockingActors, selfFaction, true, "\r\n"));
 
             var attackableUnits = gridManager
-                .GetAttackableUnitsInRadiusManhattan(index, cannonData.GetCannonSo, llmAINavalShip.RemainingSteps);
+                .GetAttackableUnitsInRadiusManhattan(index, cannon.targetAreaType, cannon.area, cannon.deadZone, llmAINavalShip.RemainingSteps);
             attackableUnits = attackableUnits.FindAll(unit => !unit.IsEmpty());
 
             template = ReplaceTagWithText(template, "possible_attack_positions",

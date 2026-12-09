@@ -10,7 +10,7 @@ using System;
 using System.Collections.Generic;
 using Actors.AI.LlmAI;
 using Core;
-using Grid;
+using Grids.Runtime;
 using UnityEngine;
 using UUtils;
 

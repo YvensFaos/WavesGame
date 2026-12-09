@@ -6,7 +6,7 @@
  * or see the LICENSE file in the root directory of this repository.
  */
 
-using Grid;
+using Grids.Runtime;
 using UnityEngine;
 
 namespace Actors.Cannon

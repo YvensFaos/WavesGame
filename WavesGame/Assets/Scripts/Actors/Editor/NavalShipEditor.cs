@@ -6,7 +6,7 @@
  * or see the LICENSE file in the root directory of this repository.
  */
 
-using Grid.Editor;
+using Grids.Editor;
 using UnityEditor;
 using UnityEngine;
 

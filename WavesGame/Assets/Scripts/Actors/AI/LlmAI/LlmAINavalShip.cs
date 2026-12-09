@@ -14,7 +14,7 @@ using Core;
 using Core.Recorder;
 using FALLA;
 using FALLA.Helper;
-using Grid;
+using Grids.Runtime;
 using Helper;
 using Newtonsoft.Json;
 using UnityEngine;
@@ -288,8 +288,9 @@ namespace Actors.AI.LlmAI
                     continue;
                 }
 
+                var cannon = navalCannon.GetCannonSo;
                 var canAttack = GridManager.GetSingleton()
-                    .CanAttackFrom(currentUnit.Index(), attackPosition, navalCannon.GetCannonSo);
+                    .CanAttackFrom(currentUnit.Index(), attackPosition, cannon.targetAreaType, cannon.area, cannon.deadZone);
 
                 DisplayAttackTiles(this);
                 yield return new WaitForSeconds(1.25f);
