@@ -9,6 +9,7 @@
 using Actors;
 using Core.Recorder;
 using DCF;
+using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Utilities;
 
@@ -16,6 +17,7 @@ namespace Core
 {
     public class WavesInputTracer : GenericInputTracer
     {
+        [SerializeField] private bool recordInputs = true;
         private NavalShip _currentNavalShipActor;
 
         public void SetCurrentNavalShip(NavalShip navalShip)
@@ -25,6 +27,7 @@ namespace Core
 
         protected override void ProcessActionEventPtr(InputActionTrace.ActionEventPtr actionEventPtr)
         {
+            if (!recordInputs) return;
             if (actionEventPtr.phase is not InputActionPhase.Performed) return;
             if (!WavesRecorder.TryToGetSingleton(out var recorder)) return;
             if (_currentNavalShipActor == null)
