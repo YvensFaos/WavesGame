@@ -22,7 +22,7 @@ MonoBehaviour:
   llmConfig:
     apiKeyIdentifier: 
     apiKeyFile: llm_api_keys.json
-    apiUrl: http://192.168.2.60:11434/v1/chat/completions
+    apiUrl: http://192.168.2.61:11434/api/generate
     model: llama3.1:8b
     think: 0
     temperature: 0.2
@@ -32,4 +32,5 @@ MonoBehaviour:
     local: 1
     version: 
     effort: low
+    responseType: json
   llmCallerPrefab: {fileID: 3743749454680652023, guid: b769171471413479699fefd7f9dc18e8, type: 3}
