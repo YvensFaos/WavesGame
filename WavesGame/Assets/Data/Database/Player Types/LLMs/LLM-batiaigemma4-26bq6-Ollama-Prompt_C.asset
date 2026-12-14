@@ -22,7 +22,7 @@ MonoBehaviour:
   llmConfig:
     apiKeyIdentifier: 
     apiKeyFile: llm_api_keys.json
-    apiUrl: http://192.168.2.61:11434/api/generate
+    apiUrl: http://192.168.2.45:11434/api/generate
     model: batiai/gemma4-26b:q6
     think: 0
     temperature: 0.2
@@ -33,4 +33,6 @@ MonoBehaviour:
     version: 
     effort: low
     responseType: json
+    reasoningMaxTokens: 0
+    excludeReasoning: 1
   llmCallerPrefab: {fileID: 3743749454680652023, guid: b769171471413479699fefd7f9dc18e8, type: 3}
